@@ -57,7 +57,8 @@
                     <span class="kpi-value" id="kpiArticleCount">--</span>
                 </div>
             </div>
-            <div id="refreshStatusMsg" style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-secondary);"></div>
+            <div id="pipelineHealthBar" style="display:flex;flex-wrap:wrap;gap:0.6rem;margin-top:0.65rem;font-family:var(--font-mono);font-size:0.7rem;color:var(--text-secondary);"></div>
+            <div id="refreshStatusMsg" style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-secondary); margin-top: 0.35rem;"></div>
         </section>
 
         <!-- B. AI Market Briefing -->
@@ -99,6 +100,7 @@
                     <option value="WATCH">WATCH</option>
                     <option value="REDUCE">REDUCE</option>
                     <option value="SELL">SELL</option>
+                    <option value="INSUFFICIENT_DATA">INSUFFICIENT DATA</option>
                 </select>
                 <select id="sentFilter" class="intel-select">
                     <option value="">All Sentiments</option>
@@ -162,6 +164,14 @@
             <div class="news-grid" id="newsFeedGrid">
                 <div style="color: var(--text-muted); font-family: var(--font-mono); font-size: 0.8rem;">No articles ingested yet.</div>
             </div>
+        </section>
+        <!-- F. Recommendation Performance / Backtest Panel -->
+        <section class="card">
+            <div class="card-header-bar">
+                <span class="kpi-label" style="color: var(--text-primary); font-size: 0.85rem;">Historical Recommendation Evaluation (Backtest)</span>
+                <span class="card-header-tag">POINT_IN_TIME</span>
+            </div>
+            <div id="backtestSummary" style="font-family:var(--font-mono);font-size:0.78rem;color:var(--text-secondary);">Loading evaluation metrics...</div>
         </section>
     </main>
 

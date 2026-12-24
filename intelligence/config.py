@@ -53,13 +53,36 @@ def _env_int(name: str, default: int) -> int:
 
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# Vercel / AWS Lambda deployments have a read-only filesystem everywhere except /tmp
 _IS_SERVERLESS = bool(os.getenv("VERCEL") or os.getenv("AWS_LAMBDA_FUNCTION_NAME"))
-DEFAULT_SQLITE_PATH = (
-    os.path.join("/tmp", "intelligence.db")
-    if _IS_SERVERLESS
-    else os.path.join(BASE_DIR, "data", "intelligence.db")
-)
+DEFAULT_SQLITE_PATH = os.path.join(BASE_DIR, "data", "intelligence.db")
+
+
+def is_production() -> bool:
+    """Return True when running in a production deployment environment."""
+    return (
+        os.getenv("ENV", "").lower() == "production"
+        or os.getenv("FLASK_ENV", "").lower() == "production"
+        or os.getenv("VERCEL_ENV", "").lower() == "production"
+    )
+
+
+def validate_production_database_url(database_url: str) -> None:
+    """
+    Fail loudly in production if DATABASE_URL is missing or uses ephemeral SQLite.
+    Allows local SQLite for development and automated tests.
+    """
+    if not is_production():
+        return
+    url = (database_url or "").strip()
+    if not url:
+        raise RuntimeError(
+            "Production startup rejected: DATABASE_URL is required (persistent PostgreSQL)."
+        )
+    if url.startswith("sqlite"):
+        raise RuntimeError(
+            "Production startup rejected: SQLite is not permitted in production. "
+            "Configure a persistent PostgreSQL DATABASE_URL."
+        )
 
 # Disclaimer required across all intelligence views and API payloads
 RESEARCH_DISCLAIMER = (
@@ -219,6 +242,18 @@ DEFAULT_RSS_SOURCES: List[RSSSource] = [
         source_tier="regulatory",
         credibility_score=0.98,
     ),
+    RSSSource(
+        name="NSE Corporate Announcements",
+        url="https://nsearchives.nseindia.com/content/RSS/Online_announcements.xml",
+        source_tier="official",
+        credibility_score=1.00,
+    ),
+    RSSSource(
+        name="BSE Corporate Filings",
+        url="https://www.bseindia.com/data/xml/notices.xml",
+        source_tier="official",
+        credibility_score=1.00,
+    ),
 ]
 
 SOURCE_TIER_SCORES: Dict[str, float] = {
@@ -282,6 +317,12 @@ class IntelConfig:
     )
     news_refresh_minutes: int = field(
         default_factory=lambda: _env_int("NEWS_REFRESH_MINUTES", 45)
+    )
+    cron_secret: str = field(
+        default_factory=lambda: os.getenv("INTEL_CRON_SECRET", "").strip()
+    )
+    job_stale_minutes: int = field(
+        default_factory=lambda: _env_int("JOB_STALE_MINUTES", 30)
     )
     market_cache_minutes: int = field(
         default_factory=lambda: _env_int("MARKET_CACHE_MINUTES", 15)

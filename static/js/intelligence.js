@@ -63,6 +63,9 @@ async function loadOverview() {
     document.getElementById("kpiNegCount").textContent = data.negative_stocks;
     document.getElementById("kpiWatchCount").textContent = data.watch_stocks;
     document.getElementById("kpiArticleCount").textContent = data.article_count;
+    if (data.unverified_articles !== undefined && data.unverified_articles > 0) {
+        document.getElementById("kpiArticleCount").title = `${data.unverified_articles} unverified article(s) excluded`;
+    }
 
     // Populate sector dropdowns once
     const sectorSel = document.getElementById("sectorFilter");
@@ -208,8 +211,44 @@ async function triggerRefresh(mode) {
     }
 }
 
+async function loadHealth() {
+    try {
+        const res = await fetch("/api/intel/health");
+        const h = await res.json();
+        const db = h.database || {};
+        const el = document.getElementById("pipelineHealthBar");
+        if (!el) return;
+        const dbLabel = db.ok ? `${db.dialect || "db"} (${db.latency_ms}ms, ${db.persistent ? "persistent" : "local"})` : "ERROR";
+        el.innerHTML = [
+            `<span class="ticker-badge" style="font-size:0.66rem;">DB: <strong>${escapeHtml(dbLabel)}</strong></span>`,
+            `<span class="ticker-badge" style="font-size:0.66rem;">Refresh Auth: <strong>${h.auth_configured ? "ENFORCED" : "DISABLED"}</strong></span>`,
+            `<span class="ticker-badge" style="font-size:0.66rem;">Gemini LLM: <strong>${h.llm_configured ? "READY" : "FALLBACK"}</strong></span>`,
+            `<span class="ticker-badge" style="font-size:0.66rem;">Stale Jobs Recovered: <strong>${h.stale_jobs_recovered || 0}</strong></span>`,
+        ].join("");
+    } catch (_) {}
+}
+
+async function loadBacktest() {
+    try {
+        const res = await fetch("/api/intel/backtest");
+        const b = await res.json();
+        const el = document.getElementById("backtestSummary");
+        if (!el) return;
+        if (!b.evaluated_count) {
+            el.textContent = "No historical recommendations stored yet for backtesting. Run scheduled refreshes to build a point-in-time audit trail.";
+            return;
+        }
+        const cells = Object.entries(b.horizons || {}).map(([hz, v]) =>
+            `<div class="metric-tile"><div class="metric-tile-label">${hz} Avg Return (n=${v.count || 0})</div><div class="metric-tile-value">${v.avg_net_return_pct !== undefined && v.avg_net_return_pct !== null ? v.avg_net_return_pct + "%" : "N/A"}</div><div style="font-size:0.66rem;color:var(--text-muted);">Hit: ${v.hit_rate_pct ?? "N/A"}% · Alpha: ${v.avg_excess_vs_nifty_pct ?? "N/A"}%</div></div>`
+        ).join("");
+        el.innerHTML = `<div class="metric-grid">${cells}</div><div style="margin-top:0.6rem;font-size:0.7rem;color:var(--text-muted);">Transitions: ${b.transition_count} · Turnover: ${b.estimated_turnover} · Tx cost assumption: ${b.tx_cost_bps} bps/leg</div>`;
+    } catch (_) {}
+}
+
 document.addEventListener("DOMContentLoaded", () => {
     loadOverview();
+    loadHealth();
+    loadBacktest();
     loadStocks();
     loadNews();
 

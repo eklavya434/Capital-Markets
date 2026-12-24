@@ -1,0 +1,55 @@
+name: Nifty 50 Intelligence Scheduled Refresh
+
+on:
+  schedule:
+    # Every 45 min during NSE trading hours (Mon-Fri, ~09:15-15:45 IST = 03:45-10:15 UTC)
+    - cron: "*/45 4-10 * * 1-5"
+    # Post-close full refresh (Mon-Fri, 16:30 IST = 11:00 UTC)
+    - cron: "0 11 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "Pipeline job mode (news, full, or report)"
+        required: true
+        default: "full"
+        type: choice
+        options:
+          - news
+          - full
+          - report
+
+jobs:
+  run-pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Execute scheduled intelligence job
+        env:
+          ENV: production
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-2.5-flash
+          LLM_PROVIDER: gemini
+          INTEL_CRON_SECRET: ${{ secrets.INTEL_CRON_SECRET }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            JOB="${{ github.event.inputs.job }}"
+          elif [ "${{ github.event.schedule }}" = "0 11 * * 1-5" ]; then
+            JOB="full"
+          else
+            JOB="news"
+          fi
+          echo "Running intelligence job: $JOB"
+          python -m intelligence.scheduler --job "$JOB"

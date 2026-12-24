@@ -10,6 +10,13 @@ from sklearn.cluster import KMeans, AgglomerativeClustering
 from sklearn.metrics import silhouette_score, davies_bouldin_score
 import scipy.cluster.hierarchy as sch
 
+from intelligence.company_mapper import NIFTY_50_COMPANIES
+from intelligence.regime_stability import (
+    compute_regime_transitions,
+    evaluate_walk_forward_stability,
+)
+from intelligence.technical_analysis import compute_rsi
+
 app = Flask(__name__)
 
 # Register AI Market Intelligence blueprint (keeps all existing routes untouched)
@@ -22,6 +29,8 @@ _CUSTOM_PRICE_CACHE = None
 
 # Tickers config
 BENCHMARK_TICKER = "^NSEI"
+
+# Default cached preset tickers (fast initial load) + full Nifty 50 catalog
 STOCK_TICKERS = [
     "RELIANCE.NS",
     "TCS.NS",
@@ -33,7 +42,10 @@ STOCK_TICKERS = [
     "MARUTI.NS"
 ]
 
-SHORT_NAMES = {
+ALL_NIFTY_50_TICKERS = [c["ticker"] for c in NIFTY_50_COMPANIES]
+
+SHORT_NAMES = {c["ticker"]: c["nse_symbol"] for c in NIFTY_50_COMPANIES}
+SHORT_NAMES.update({
     "RELIANCE.NS": "Reliance",
     "TCS.NS": "TCS",
     "HDFCBANK.NS": "HDFC Bank",
@@ -42,26 +54,7 @@ SHORT_NAMES = {
     "WIPRO.NS": "Wipro",
     "BAJFINANCE.NS": "Bajaj Fin",
     "MARUTI.NS": "Maruti"
-}
-
-def compute_rsi(prices, window=14):
-    """
-    Wilder's RSI calculation using exponential moving averages.
-    """
-    delta = prices.diff()
-    gain = delta.copy()
-    loss = delta.copy()
-    gain[gain < 0] = 0
-    loss[loss > 0] = 0
-    loss = abs(loss)
-    
-    # Wilder's smoothing
-    avg_gain = gain.ewm(alpha=1/window, min_periods=window).mean()
-    avg_loss = loss.ewm(alpha=1/window, min_periods=window).mean()
-    
-    rs = avg_gain / avg_loss
-    rsi = 100 - (100 / (1 + rs))
-    return rsi
+})
 
 def load_raw_data_if_needed():
     global _RAW_PRICE_CACHE
@@ -87,7 +80,7 @@ def load_raw_data_if_needed():
     if not loaded_bench:
         print(f"[*] Pre-downloading Nifty 50 {BENCHMARK_TICKER} from yfinance...")
         try:
-            df_bench = yf.download(BENCHMARK_TICKER, start="2010-01-01", end="2024-12-31")
+            df_bench = yf.download(BENCHMARK_TICKER, start="2010-01-01", auto_adjust=True, progress=False)
             if not df_bench.empty:
                 df_bench = df_bench.reset_index()
                 if isinstance(df_bench.columns, pd.MultiIndex):
@@ -119,7 +112,7 @@ def load_raw_data_if_needed():
         if not loaded_stock:
             print(f"[*] Pre-downloading stock {ticker} from yfinance...")
             try:
-                df_stock = yf.download(ticker, start="2010-01-01", end="2024-12-31")
+                df_stock = yf.download(ticker, start="2010-01-01", auto_adjust=True, progress=False)
                 if not df_stock.empty:
                     df_stock = df_stock.reset_index()
                     if isinstance(df_stock.columns, pd.MultiIndex):
@@ -131,7 +124,23 @@ def load_raw_data_if_needed():
             except Exception as e:
                 print(f"[!] Error preloading stock {ticker} from yfinance: {e}")
 
-def run_regime_pipeline(k, vol_win, ret_win, mom_win, rsi_win, selected_stocks, benchmark_ticker=None):
+def validate_regime_params(k, vol_win, ret_win, mom_win, rsi_win, mode="portfolio"):
+    """Validate user-controlled quantitative model parameters."""
+    if not (2 <= k <= 8):
+        raise ValueError("Parameter 'k' must be between 2 and 8.")
+    if not (5 <= vol_win <= 120):
+        raise ValueError("Parameter 'vol_win' must be between 5 and 120.")
+    if not (5 <= ret_win <= 120):
+        raise ValueError("Parameter 'ret_win' must be between 5 and 120.")
+    if not (10 <= mom_win <= 252):
+        raise ValueError("Parameter 'mom_win' must be between 10 and 252.")
+    if not (5 <= rsi_win <= 50):
+        raise ValueError("Parameter 'rsi_win' must be between 5 and 50.")
+    if mode not in ("portfolio", "index", "individual"):
+        raise ValueError("Parameter 'mode' must be one of: portfolio, index, individual.")
+
+
+def run_regime_pipeline(k, vol_win, ret_win, mom_win, rsi_win, selected_stocks, benchmark_ticker=None, mode="portfolio"):
     global _RAW_PRICE_CACHE, _CUSTOM_PRICE_CACHE
 
     # 1. Check if we use custom uploaded data or default presets
@@ -168,9 +177,17 @@ def run_regime_pipeline(k, vol_win, ret_win, mom_win, rsi_win, selected_stocks, 
     if len(loaded_stocks) == 0:
         raise ValueError("No active stocks selected or available for feature averaging.")
 
-    # 2. Compute stock-specific rolling indicators
+    # Determine which series drive the regime clustering (index / individual / portfolio)
+    if mode == "index":
+        regime_drivers = [benchmark_col]
+    elif mode == "individual" and benchmark_ticker and benchmark_ticker in df_source.columns:
+        regime_drivers = [benchmark_ticker]
+    else:
+        regime_drivers = loaded_stocks
+
+    # 2. Compute rolling indicators per driver series
     stock_features = {}
-    for ticker in loaded_stocks:
+    for ticker in regime_drivers:
         prices = df_source[ticker]
         
         log_ret = np.log(prices / prices.shift(1))
@@ -192,14 +209,14 @@ def run_regime_pipeline(k, vol_win, ret_win, mom_win, rsi_win, selected_stocks, 
             'ma_50_200': ma_50_200
         }
 
-    # 3. Compile composite features by averaging across selected assets
+    # 3. Compile composite features by averaging across driver assets
     feature_cols = ['log_ret', 'vol_21', 'mean_ret_21', 'mom_63', 'rsi_14', 'ma_50_200']
     # Deduplicate benchmark_col when it is one of the selected stocks to avoid duplicate columns
     base_cols = ['Date', benchmark_col] + [s for s in loaded_stocks if s != benchmark_col]
     df_features = df_source[base_cols].copy()
     
     for feat in feature_cols:
-        series_list = [stock_features[ticker][feat] for ticker in loaded_stocks]
+        series_list = [stock_features[ticker][feat] for ticker in regime_drivers]
         df_features[feat] = pd.concat(series_list, axis=1).mean(axis=1)
 
     # 4. Pairwise stock returns correlation matrix
@@ -269,20 +286,25 @@ def run_regime_pipeline(k, vol_win, ret_win, mom_win, rsi_win, selected_stocks, 
     label_map = {sorted_clusters[idx][0]: idx for idx in range(k)}
     df_clean['Regime'] = [label_map[l] for l in labels_k]
 
-    # 9. Summary metrics
+    # 9. Summary metrics + walk-forward stability evaluation (no look-ahead bias)
     final_regimes = df_clean['Regime'].values
     silhouette = float(silhouette_score(X_scaled, final_regimes))
     db_index = float(davies_bouldin_score(X_scaled, final_regimes))
     pc1_pct = float(pca_var[0] * 100)
     pc2_pct = float(pca_var[1] * 100)
     pc_cum_pct = pc1_pct + pc2_pct
+    stability = evaluate_walk_forward_stability(X, k=k)
+    in_sample_transitions = compute_regime_transitions(final_regimes)
     
     metrics = {
         'silhouette': silhouette,
         'db_index': db_index,
         'pc1_pct': pc1_pct,
         'pc_cum_pct': pc_cum_pct,
-        'total_days': int(total_days)
+        'total_days': int(total_days),
+        'regime_mode': mode,
+        'transition_rate': in_sample_transitions['transition_rate'],
+        'avg_persistence_days': in_sample_transitions['avg_persistence_days'],
     }
 
     # 10. Ward Linkage Hierarchical resampled
@@ -368,6 +390,9 @@ def run_regime_pipeline(k, vol_win, ret_win, mom_win, rsi_win, selected_stocks, 
         'stock_data': stock_data,
         'stock_labels': {t: short_names.get(t, t) for t in loaded_stocks},
         'latest_prices': latest_prices,
+        'regime_mode': mode,
+        'available_nifty50': ALL_NIFTY_50_TICKERS,
+        'stability': stability,
         'pca_data': pca_data,
         'pie_data': pie_data,
         'summary_data': summary_data,
@@ -390,12 +415,21 @@ def get_data():
             global _CUSTOM_PRICE_CACHE
             _CUSTOM_PRICE_CACHE = None
             
-        # Parse lookback and clustering parameters
-        k = int(request.args.get('k', 3))
-        vol_win = int(request.args.get('vol_win', 21))
-        ret_win = int(request.args.get('ret_win', 21))
-        mom_win = int(request.args.get('mom_win', 63))
-        rsi_win = int(request.args.get('rsi_win', 14))
+        # Parse & validate lookback and clustering parameters
+        try:
+            k = int(request.args.get('k', 3))
+            vol_win = int(request.args.get('vol_win', 21))
+            ret_win = int(request.args.get('ret_win', 21))
+            mom_win = int(request.args.get('mom_win', 63))
+            rsi_win = int(request.args.get('rsi_win', 14))
+        except (TypeError, ValueError):
+            return jsonify({'error': 'Model parameters k, vol_win, ret_win, mom_win, rsi_win must be integers.'}), 400
+
+        mode = request.args.get('mode', 'portfolio').strip().lower()
+        try:
+            validate_regime_params(k, vol_win, ret_win, mom_win, rsi_win, mode=mode)
+        except ValueError as ve:
+            return jsonify({'error': str(ve)}), 400
         
         # Parse selected stock list
         stocks_param = request.args.get('stocks', '')
@@ -411,7 +445,7 @@ def get_data():
         benchmark_ticker = request.args.get('benchmark', '').strip()
 
         # Run pipeline dynamically in-memory (takes <15ms)
-        data = run_regime_pipeline(k, vol_win, ret_win, mom_win, rsi_win, selected_stocks, benchmark_ticker)
+        data = run_regime_pipeline(k, vol_win, ret_win, mom_win, rsi_win, selected_stocks, benchmark_ticker, mode=mode)
         return jsonify(data)
     except Exception as e:
         import traceback
@@ -496,8 +530,8 @@ def add_ticker():
         return jsonify({'success': True, 'ticker': ticker, 'name': SHORT_NAMES.get(ticker, ticker)})
         
     try:
-        # Download from yfinance
-        df_stock = yf.download(ticker, start="2010-01-01", end="2024-12-31")
+        # Download from yfinance using dynamic end date & adjusted prices
+        df_stock = yf.download(ticker, start="2010-01-01", auto_adjust=True, progress=False)
         if df_stock.empty:
             return jsonify({'error': f'No data found for ticker {ticker}'}), 400
             

@@ -119,6 +119,12 @@ def compute_company_news_impact(
 
     material_neg_hit: Optional[str] = None
     material_pos_hit: Optional[str] = None
+    distinct_publishers = {
+        (a.article.source or "").strip().lower()
+        for a in canonical
+        if a.article is not None and a.article.is_verified
+    }
+    corroborated_sources = len(distinct_publishers)
 
     ranked_items = []
     for a in canonical:
@@ -169,10 +175,19 @@ def compute_company_news_impact(
         horizon = a.expected_time_horizon if a.expected_time_horizon in horizon_buckets else "Short Term"
         horizon_buckets[horizon].append(sent_score * 100.0)
 
-        # Check material-event override (verified sources with high confidence only)
+        # Stricter material-event override: requires verified high-credibility source,
+        # strong confidence (>= 0.70), recent freshness (>= 0.40), AND either official/regulatory
+        # provenance OR multi-publisher corroboration.
         cat_lower = (a.event_category or "").strip().lower()
-        is_verified_high = art.is_verified and credibility >= 0.70 and float(a.confidence or 0.0) >= 0.60
-        if is_verified_high and a.impact_magnitude in ("Material", "High") and freshness >= 0.35:
+        is_authoritative = art.source_tier in ("official", "regulatory")
+        is_corroborated = is_authoritative or corroborated_sources >= 2
+        is_verified_high = (
+            art.is_verified
+            and credibility >= 0.80
+            and float(a.confidence or 0.0) >= 0.70
+            and is_corroborated
+        )
+        if is_verified_high and a.impact_magnitude in ("Material", "High") and freshness >= 0.40:
             if sent_score <= -0.60 or cat_lower in MATERIAL_NEGATIVE_EVENTS:
                 if sent_score < 0 and (material_neg_hit is None):
                     material_neg_hit = f"{a.event_category}: {art.headline[:120]}"
@@ -217,10 +232,17 @@ def compute_company_news_impact(
             return "Neutral"
         return _outlook_label(sum(vals) / len(vals))
 
+    def _bucket_score(key: str) -> Optional[float]:
+        vals = horizon_buckets.get(key, [])
+        if not vals:
+            return None
+        return round(sum(vals) / len(vals), 2)
+
     return {
         "news_impact_score": round(base_score, 2),
         "sentiment_label": _outlook_label(base_score),
         "article_count": len(canonical),
+        "corroborated_sources": corroborated_sources,
         "positive_count": positive_count,
         "negative_count": negative_count,
         "neutral_count": neutral_count,
@@ -229,6 +251,8 @@ def compute_company_news_impact(
         "material_override": override_note,
         "material_negative_risk": material_neg_hit is not None,
         "material_negative_reason": material_neg_hit,
+        "short_term_reaction_score": _bucket_score("Short Term"),
+        "long_term_business_score": _bucket_score("Long Term"),
         "short_term_outlook": _bucket_outlook("Short Term"),
         "medium_term_outlook": _bucket_outlook("Medium Term"),
         "long_term_outlook": _bucket_outlook("Long Term"),

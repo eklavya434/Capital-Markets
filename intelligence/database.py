@@ -13,7 +13,8 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import datetime, timezone
+import time
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 from sqlalchemy import (
@@ -27,10 +28,11 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     create_engine,
+    text,
 )
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 
-from intelligence.config import get_config
+from intelligence.config import get_config, validate_production_database_url
 
 Base = declarative_base()
 
@@ -328,15 +330,68 @@ _SESSION_FACTORIES: dict[str, sessionmaker] = {}
 
 
 def get_engine(database_url: Optional[str] = None):
-    url = database_url or get_config().database_url
+    url = database_url if database_url is not None else get_config().database_url
+    if database_url is None:
+        validate_production_database_url(url)
     if url not in _ENGINES:
         if url.startswith("sqlite:///"):
             db_path = url.replace("sqlite:///", "", 1)
             if db_path != ":memory:":
                 os.makedirs(os.path.dirname(os.path.abspath(db_path)), exist_ok=True)
         connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
-        _ENGINES[url] = create_engine(url, connect_args=connect_args, future=True)
+        pool_kwargs = {} if url.startswith("sqlite") else {"pool_pre_ping": True}
+        _ENGINES[url] = create_engine(url, connect_args=connect_args, future=True, **pool_kwargs)
     return _ENGINES[url]
+
+
+def check_database_health(database_url: Optional[str] = None) -> dict:
+    """Execute a lightweight SELECT 1 health check and report latency & dialect."""
+    started = time.perf_counter()
+    try:
+        engine = get_engine(database_url)
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        latency_ms = round((time.perf_counter() - started) * 1000.0, 2)
+        dialect = engine.dialect.name
+        return {
+            "ok": True,
+            "dialect": dialect,
+            "persistent": dialect != "sqlite",
+            "latency_ms": latency_ms,
+        }
+    except Exception as exc:
+        latency_ms = round((time.perf_counter() - started) * 1000.0, 2)
+        return {
+            "ok": False,
+            "dialect": None,
+            "persistent": False,
+            "latency_ms": latency_ms,
+            "error": str(exc),
+        }
+
+
+def recover_stale_jobs(session, max_age_minutes: Optional[int] = None) -> int:
+    """Mark stuck 'running' JobRunLog rows older than max_age_minutes as 'timed_out'."""
+    age_min = max_age_minutes if max_age_minutes is not None else get_config().job_stale_minutes
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=age_min)
+    running = session.query(JobRunLog).filter(JobRunLog.status == "running").all()
+    recovered = 0
+    for job in running:
+        started = job.started_at
+        if started is None:
+            continue
+        if started.tzinfo is None:
+            started = started.replace(tzinfo=timezone.utc)
+        if started < cutoff:
+            job.status = "timed_out"
+            job.finished_at = utcnow()
+            details = _json_loads(job.details_json, {})
+            details["recovery_note"] = f"Marked timed_out after exceeding {age_min}m running limit."
+            job.details_json = _json_dumps(details)
+            recovered += 1
+    if recovered:
+        session.commit()
+    return recovered
 
 
 def get_session(database_url: Optional[str] = None):

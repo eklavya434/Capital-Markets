@@ -17,6 +17,7 @@ API:
 
 from __future__ import annotations
 
+import hmac
 import os
 from datetime import datetime, timedelta, timezone
 from typing import List
@@ -25,7 +26,7 @@ from flask import Blueprint, jsonify, render_template, request
 from sqlalchemy import desc
 
 from intelligence.company_mapper import get_all_sectors, get_company_by_ticker
-from intelligence.config import RESEARCH_DISCLAIMER, get_config
+from intelligence.config import RESEARCH_DISCLAIMER, get_config, is_production
 from intelligence.database import (
     Company,
     InvestmentRecommendation,
@@ -35,8 +36,10 @@ from intelligence.database import (
     NewsArticle,
     StockMetric,
     _json_loads,
+    check_database_health,
     get_session,
     init_db,
+    recover_stale_jobs,
 )
 from intelligence.investment_engine import refresh_all_recommendations
 from intelligence.market_data import (
@@ -114,11 +117,20 @@ def api_overview():
             .order_by(desc(MarketReport.generated_at))
             .first()
         )
-        article_count = (
+        total_canonical_articles = (
             session.query(NewsArticle)
             .filter(NewsArticle.duplicate_of_id.is_(None))
             .count()
         )
+        article_count = (
+            session.query(NewsArticle)
+            .filter(
+                NewsArticle.duplicate_of_id.is_(None),
+                NewsArticle.is_verified.is_(True),
+            )
+            .count()
+        )
+        unverified_count = max(0, total_canonical_articles - article_count)
         last_job = (
             session.query(JobRunLog)
             .filter(JobRunLog.status == "completed")
@@ -137,6 +149,8 @@ def api_overview():
                 "watch_stocks": watch_count,
                 "hold_stocks": hold_count,
                 "article_count": article_count,
+                "total_canonical_articles": total_canonical_articles,
+                "unverified_articles": unverified_count,
                 "market_sentiment": report.market_sentiment if report else "Pending Data",
                 "latest_report": report.to_dict() if report else None,
                 "sectors": get_all_sectors(),
@@ -424,20 +438,114 @@ def api_reports():
         session.close()
 
 
+@intel_bp.route("/api/intel/health")
+def api_health():
+    """Database connection health check & production readiness probe."""
+    health = check_database_health()
+    cfg = get_config()
+    stale_recovered = 0
+    if health["ok"]:
+        try:
+            init_db()
+            s = get_session()
+            try:
+                stale_recovered = recover_stale_jobs(s)
+            finally:
+                s.close()
+        except Exception as exc:
+            health["ok"] = False
+            health["error"] = str(exc)
+
+    status_code = 200 if health["ok"] else 503
+    return (
+        jsonify(
+            {
+                "status": "ok" if health["ok"] else "degraded",
+                "database": health,
+                "production": is_production(),
+                "auth_configured": bool(cfg.cron_secret),
+                "llm_configured": bool(cfg.gemini_api_key or cfg.openai_api_key),
+                "stale_jobs_recovered": stale_recovered,
+            }
+        ),
+        status_code,
+    )
+
+
+@intel_bp.route("/api/intel/backtest")
+def api_backtest():
+    """Return point-in-time historical evaluation of stored recommendations."""
+    _ensure_ready()
+    session = get_session()
+    try:
+        from intelligence.backtest import evaluate_recommendation_history
+
+        rows = (
+            session.query(InvestmentRecommendation, Company)
+            .join(Company, InvestmentRecommendation.company_id == Company.company_id)
+            .order_by(InvestmentRecommendation.timestamp.asc())
+            .all()
+        )
+        rec_dicts = [
+            {
+                "ticker": c.ticker,
+                "date": r.timestamp.strftime("%Y-%m-%d"),
+                "recommendation": r.recommendation,
+            }
+            for r, c in rows
+            if r.timestamp is not None
+        ]
+        if not rec_dicts:
+            return jsonify(
+                {
+                    "evaluated_count": 0,
+                    "horizons": {},
+                    "transition_count": 0,
+                    "estimated_turnover": 0.0,
+                    "tx_cost_bps": 15.0,
+                    "by_regime": {},
+                    "disclaimer": RESEARCH_DISCLAIMER,
+                }
+            )
+
+        unique_tickers = list({r["ticker"] for r in rec_dicts})
+        stock_prices = {}
+        for t in unique_tickers:
+            df_p, _ = fetch_price_history(t, period="1y")
+            if df_p is not None and not df_p.empty:
+                stock_prices[t] = df_p["Close"]
+        df_b, _ = fetch_price_history("^NSEI", period="1y")
+        bench_s = df_b["Close"] if (df_b is not None and not df_b.empty) else None
+        result = evaluate_recommendation_history(
+            rec_dicts,
+            stock_prices=stock_prices,
+            benchmark_prices=bench_s,
+            tx_cost_bps=float(request.args.get("tx_cost_bps", 15.0)),
+        )
+        result["disclaimer"] = RESEARCH_DISCLAIMER
+        return jsonify(result)
+    finally:
+        session.close()
+
+
 @intel_bp.route("/api/intel/status")
 def api_status():
     _ensure_ready()
     session = get_session()
     try:
+        stale_recovered = recover_stale_jobs(session)
         cfg = get_config()
         runs = session.query(JobRunLog).order_by(desc(JobRunLog.started_at)).limit(10).all()
         return jsonify(
             {
                 "market_open_ist": is_indian_market_open(),
+                "production": is_production(),
+                "auth_configured": bool(cfg.cron_secret),
                 "llm_provider": cfg.llm_provider,
                 "gemini_configured": bool(cfg.gemini_api_key),
                 "gemini_model": cfg.gemini_model,
                 "openai_configured": bool(cfg.openai_api_key),
+                "stale_jobs_recovered": stale_recovered,
                 "news_weights": cfg.news_weights.normalized(),
                 "investment_weights": cfg.investment_weights.normalized(),
                 "recent_jobs": [
@@ -460,12 +568,26 @@ def api_status():
 
 @intel_bp.route("/api/intel/refresh", methods=["POST"])
 def api_refresh():
-    """Trigger news ingestion, market refresh, recommendations, or briefing."""
-    expected_secret = os.getenv("INTEL_CRON_SECRET", "").strip()
-    if expected_secret:
-        provided = request.headers.get("X-Cron-Secret", "") or request.headers.get("Authorization", "").replace("Bearer ", "")
-        if provided != expected_secret:
-            return jsonify({"error": "Unauthorized"}), 401
+    """
+    Trigger news ingestion, market refresh, recommendations, or briefing.
+    Authentication via INTEL_CRON_SECRET is mandatory (constant-time compare).
+    """
+    expected_secret = get_config().cron_secret
+    if not expected_secret:
+        return (
+            jsonify(
+                {
+                    "error": "Refresh endpoint disabled: INTEL_CRON_SECRET is not configured."
+                }
+            ),
+            503,
+        )
+
+    auth_header = request.headers.get("Authorization", "")
+    bearer_token = auth_header[7:].strip() if auth_header.startswith("Bearer ") else ""
+    provided = (request.headers.get("X-Cron-Secret", "") or bearer_token).strip()
+    if not provided or not hmac.compare_digest(provided, expected_secret):
+        return jsonify({"error": "Unauthorized"}), 401
 
     _ensure_ready()
     body = request.get_json(silent=True) or {}

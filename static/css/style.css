@@ -958,3 +958,6 @@ input[type="range"]::-moz-range-thumb:hover {
 .content-area {
     min-width: 0;
 }
+
+.rec-insufficient_data,
+.rec-insufficient-data { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); }

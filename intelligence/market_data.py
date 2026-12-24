@@ -176,7 +176,7 @@ def refresh_company_metrics(
         except Exception as exc:
             logger.warning("yfinance fundamentals failed for %s: %s", company.ticker, exc)
             info = {}
-    fundamentals = extract_fundamentals(info)
+    fundamentals = extract_fundamentals(info, sector=company.sector)
 
     metric = StockMetric(
         company_id=company.company_id,

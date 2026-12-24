@@ -246,16 +246,42 @@
                 </tr>
             `).join("") || '<tr><td colspan="7" style="color:var(--text-muted);">No historical recommendations yet.</td></tr>';
 
-            // Price chart
+            // Price chart with news-event annotations (colored dots on verified news dates)
             document.getElementById("priceChartFreshness").textContent = (data.price_series_freshness || "unavailable").toUpperCase();
             if (data.price_series && data.price_series.length) {
+                const newsByDate = {};
+                (data.news || []).forEach(n => {
+                    if (n.published_at) newsByDate[n.published_at.slice(0, 10)] = n;
+                });
+                const labels = data.price_series.map(p => p.date);
+                const pointRadii = labels.map(d => newsByDate[d] ? 5 : 0);
+                const pointColors = labels.map(d => {
+                    const item = newsByDate[d];
+                    if (!item) return "#3b82f6";
+                    return (item.sentiment || "").toLowerCase().includes("positive") ? "#10b981" : ((item.sentiment || "").toLowerCase().includes("negative") ? "#f43f5e" : "#f59e0b");
+                });
                 new Chart(document.getElementById("detailPriceChart"), {
                     type: "line",
                     data: {
-                        labels: data.price_series.map(p => p.date),
-                        datasets: [{ label: `${symbol} Close`, data: data.price_series.map(p => p.close), borderColor: "#3b82f6", borderWidth: 1.8, pointRadius: 0 }]
+                        labels,
+                        datasets: [{ label: `${symbol} Close`, data: data.price_series.map(p => p.close), borderColor: "#3b82f6", borderWidth: 1.8, pointRadius: pointRadii, pointBackgroundColor: pointColors }]
                     },
-                    options: { responsive: true, maintainAspectRatio: false, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8, color: "#94a3b8" } }, y: { grid: { color: "rgba(255,255,255,0.02)" }, ticks: { color: "#94a3b8" } } }, plugins: { legend: { display: false } } }
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8, color: "#94a3b8" } }, y: { grid: { color: "rgba(255,255,255,0.02)" }, ticks: { color: "#94a3b8" } } },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    afterLabel: (ctx) => {
+                                        const ev = newsByDate[ctx.label];
+                                        return ev ? `News (${ev.sentiment}): ${ev.headline.slice(0, 65)}` : "";
+                                    }
+                                }
+                            }
+                        }
+                    }
                 });
             }
 
