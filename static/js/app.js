@@ -396,6 +396,7 @@ function processDashboardData(data) {
 
     // 2. Update Dynamic Stock Badges (map strictly by ticker key, never by array index)
     const stockLabelsMap = data.stock_labels || {};
+    const latestPricesMap = data.latest_prices || {};
     const badgesContainer = document.getElementById("tickerBadges");
     if (badgesContainer) {
         badgesContainer.innerHTML = "";
@@ -404,7 +405,14 @@ function processDashboardData(data) {
             badge.className = "ticker-badge";
             badge.setAttribute("data-ticker", ticker);
             const name = stockLabelsMap[ticker] || PRESET_STOCK_NAMES[ticker] || ticker;
-            badge.textContent = `${name} (${ticker})`;
+            const lp = latestPricesMap[ticker];
+            if (lp && lp.price !== undefined && lp.price !== null) {
+                const sign = lp.daily_change_pct >= 0 ? "+" : "";
+                const color = lp.daily_change_pct >= 0 ? "#10b981" : "#f43f5e";
+                badge.innerHTML = `${name} (${ticker}) · <strong style="color:#f8fafc;">₹${lp.price.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</strong> <span style="color:${color};">${sign}${lp.daily_change_pct.toFixed(2)}%</span>`;
+            } else {
+                badge.textContent = `${name} (${ticker})`;
+            }
             badgesContainer.appendChild(badge);
         });
     }

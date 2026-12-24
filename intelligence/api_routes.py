@@ -40,6 +40,7 @@ from intelligence.database import (
 )
 from intelligence.investment_engine import refresh_all_recommendations
 from intelligence.market_data import (
+    fetch_batch_price_snapshots,
     fetch_nifty_snapshot,
     fetch_price_history,
     is_indian_market_open,
@@ -166,18 +167,30 @@ def api_stocks():
         companies = session.query(Company).order_by(Company.nse_symbol).all()
         rows: List[dict] = []
 
+        # Collect DB metrics first; fetch fast batched live/cached prices for any missing tickers
+        metrics_by_cid = {}
+        missing_tickers: List[str] = []
         for c in companies:
-            if search and search not in c.company_name.lower() and search not in c.nse_symbol.lower():
-                continue
-            if sector and c.sector != sector:
-                continue
-
             metric = (
                 session.query(StockMetric)
                 .filter_by(company_id=c.company_id)
                 .order_by(desc(StockMetric.timestamp))
                 .first()
             )
+            metrics_by_cid[c.company_id] = metric
+            if metric is None or metric.price is None:
+                missing_tickers.append(c.ticker)
+
+        batch_prices = fetch_batch_price_snapshots(missing_tickers) if missing_tickers else {}
+
+        for c in companies:
+            if search and search not in c.company_name.lower() and search not in c.nse_symbol.lower():
+                continue
+            if sector and c.sector != sector:
+                continue
+
+            metric = metrics_by_cid.get(c.company_id)
+            snap = batch_prices.get(c.ticker, {})
             rec = (
                 session.query(InvestmentRecommendation)
                 .filter_by(company_id=c.company_id)
@@ -197,6 +210,10 @@ def api_stocks():
             if sent_filter and sent_filter not in sent_label.lower():
                 continue
 
+            display_price = metric.price if (metric and metric.price is not None) else snap.get("price")
+            display_chg = metric.daily_change_pct if (metric and metric.daily_change_pct is not None) else snap.get("daily_change_pct")
+            display_freshness = metric.data_freshness if (metric and metric.price is not None) else snap.get("data_freshness", "unavailable")
+
             rows.append(
                 {
                     "company_id": c.company_id,
@@ -205,9 +222,9 @@ def api_stocks():
                     "ticker": c.ticker,
                     "sector": c.sector,
                     "industry": c.industry,
-                    "price": metric.price if metric else None,
-                    "daily_change_pct": metric.daily_change_pct if metric else None,
-                    "data_freshness": metric.data_freshness if metric else "unavailable",
+                    "price": display_price,
+                    "daily_change_pct": display_chg,
+                    "data_freshness": display_freshness,
                     "news_impact_score": ni["news_impact_score"],
                     "news_sentiment": sent_label,
                     "article_count": ni["article_count"],

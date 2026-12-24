@@ -228,3 +228,79 @@ def get_latest_metric(session: Session, company_id: int) -> Optional[StockMetric
         .order_by(StockMetric.timestamp.desc())
         .first()
     )
+
+
+# In-memory TTL cache for fast batched Nifty 50 price snapshots
+_BATCH_PRICE_CACHE: Dict = {"ts": None, "data": {}}
+
+
+def fetch_batch_price_snapshots(tickers: List[str], cache_minutes: Optional[int] = None) -> Dict[str, Dict]:
+    """
+    Fetch latest price + daily % change for many tickers in a single batched
+    yfinance.download() call, with in-memory TTL caching and local CSV fallback.
+    Never fabricates missing prices.
+    """
+    if not tickers:
+        return {}
+    cfg = get_config()
+    ttl = timedelta(minutes=cache_minutes if cache_minutes is not None else cfg.market_cache_minutes)
+    now = datetime.now(timezone.utc)
+
+    cache_ts = _BATCH_PRICE_CACHE.get("ts")
+    cached_data: Dict[str, Dict] = _BATCH_PRICE_CACHE.get("data", {})
+    if cache_ts and (now - cache_ts) < ttl and all(t in cached_data for t in tickers):
+        return {t: cached_data[t] for t in tickers if t in cached_data}
+
+    results: Dict[str, Dict] = dict(cached_data)
+    freshness = "delayed" if is_indian_market_open(now) else "end_of_day"
+
+    try:
+        df_all = yf.download(
+            tickers,
+            period="5d",
+            group_by="ticker",
+            auto_adjust=False,
+            progress=False,
+            threads=True,
+        )
+        if df_all is not None and not df_all.empty:
+            for t in tickers:
+                try:
+                    sub = df_all[t] if (len(tickers) > 1 and isinstance(df_all.columns, pd.MultiIndex) and t in df_all.columns.get_level_values(0)) else df_all
+                    if isinstance(sub.columns, pd.MultiIndex):
+                        sub.columns = [c[0] for c in sub.columns]
+                    closes = pd.to_numeric(sub["Close"], errors="coerce").dropna() if "Close" in sub.columns else pd.Series(dtype=float)
+                    if not closes.empty:
+                        price = round(float(closes.iloc[-1]), 2)
+                        prev = round(float(closes.iloc[-2]), 2) if len(closes) >= 2 else None
+                        chg = round(((price - prev) / prev) * 100.0, 2) if (prev and prev != 0) else None
+                        results[t] = {
+                            "price": price,
+                            "prev_close": prev,
+                            "daily_change_pct": chg,
+                            "data_freshness": freshness,
+                        }
+                except Exception:
+                    continue
+    except Exception as exc:
+        logger.warning("Batched yfinance price download failed: %s", exc)
+
+    # Fallback to local CSV cache for any ticker still missing
+    for t in tickers:
+        if t not in results or results[t].get("price") is None:
+            fb = _load_local_csv_history(t)
+            if fb is not None and not fb.empty:
+                closes = fb["Close"]
+                price = round(float(closes.iloc[-1]), 2)
+                prev = round(float(closes.iloc[-2]), 2) if len(closes) >= 2 else None
+                chg = round(((price - prev) / prev) * 100.0, 2) if (prev and prev != 0) else None
+                results[t] = {
+                    "price": price,
+                    "prev_close": prev,
+                    "daily_change_pct": chg,
+                    "data_freshness": "cached_csv_eod",
+                }
+
+    _BATCH_PRICE_CACHE["ts"] = now
+    _BATCH_PRICE_CACHE["data"] = results
+    return {t: results[t] for t in tickers if t in results}

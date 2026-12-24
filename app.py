@@ -350,10 +350,24 @@ def run_regime_pipeline(k, vol_win, ret_win, mom_win, rsi_win, selected_stocks, 
             'avg_rsi': float(avg_rsi)
         })
 
+    latest_prices = {}
+    for ticker in loaded_stocks:
+        s = df_source[ticker].dropna()
+        if len(s) >= 1:
+            last_p = float(s.iloc[-1])
+            prev_p = float(s.iloc[-2]) if len(s) >= 2 else last_p
+            chg = ((last_p - prev_p) / prev_p * 100.0) if prev_p else 0.0
+            latest_prices[ticker] = {
+                'price': round(last_p, 2),
+                'daily_change_pct': round(chg, 2),
+                'date': df_source['Date'].iloc[-1].strftime('%Y-%m-%d') if 'Date' in df_source.columns else None,
+            }
+
     return {
         'price_data': price_data,
         'stock_data': stock_data,
         'stock_labels': {t: short_names.get(t, t) for t in loaded_stocks},
+        'latest_prices': latest_prices,
         'pca_data': pca_data,
         'pie_data': pie_data,
         'summary_data': summary_data,
