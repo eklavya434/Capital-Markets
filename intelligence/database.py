@@ -333,6 +333,11 @@ def get_engine(database_url: Optional[str] = None):
     url = database_url if database_url is not None else get_config().database_url
     if database_url is None:
         validate_production_database_url(url)
+    # Normalize postgres:// / postgresql:// to explicitly use psycopg2-binary (bundled in requirements.txt)
+    if url.startswith("postgres://"):
+        url = "postgresql+psycopg2://" + url[len("postgres://"):]
+    elif url.startswith("postgresql://"):
+        url = "postgresql+psycopg2://" + url[len("postgresql://"):]
     if url not in _ENGINES:
         if url.startswith("sqlite:///"):
             db_path = url.replace("sqlite:///", "", 1)
