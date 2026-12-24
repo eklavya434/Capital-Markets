@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ company_name }} ({{ symbol }}) | AI Stock Intelligence</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <nav class="navbar" style="border-bottom: 1px solid rgba(255,255,255,0.08); background: rgba(2, 6, 23, 0.92);">
+        <div class="brand">
+            <div class="brand-icon" style="background: linear-gradient(135deg, var(--accent) 0%, #a855f7 100%);">Ω</div>
+            <h1 class="brand-title" style="font-size: 1.15rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;">CAPITAL <span style="color: var(--accent);">MARKETS</span></h1>
+        </div>
+        <div class="nav-links" style="align-items: center;">
+            <a href="/" class="nav-link-pill">Regime Terminal</a>
+            <a href="/intelligence" class="nav-link-pill active">AI Market Intelligence</a>
+        </div>
+    </nav>
+
+    <main class="intel-container" data-symbol="{{ symbol }}">
+        <div class="intel-disclaimer">{{ disclaimer }}</div>
+
+        <div>
+            <a href="/intelligence" style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent); text-decoration: none;">← Back to AI Market Intelligence</a>
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 1rem; margin-top: 0.75rem;">
+                <div>
+                    <h2 style="font-size: 1.6rem; font-weight: 700;">{{ company_name }} <span style="color: var(--accent); font-family: var(--font-mono); font-size: 1.1rem;">({{ symbol }})</span></h2>
+                    <div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.25rem;">{{ sector }}</div>
+                </div>
+                <div style="text-align: right;">
+                    <div id="detailPrice" style="font-family: var(--font-mono); font-size: 1.6rem; font-weight: 700;">--</div>
+                    <div id="detailFreshness" style="font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-muted);">--</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recommendation Card -->
+        <section class="card" id="detailRecCard">
+            <div class="card-header-bar">
+                <span class="kpi-label" style="color: var(--text-primary); font-size: 0.85rem;">AI Investment Decision Support</span>
+                <span id="detailRecBadge" class="rec-badge rec-watch">LOADING</span>
+            </div>
+            <p id="detailExplanation" style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.6;"></p>
+            <div class="metric-grid" style="margin-top: 1rem;">
+                <div class="metric-tile"><div class="metric-tile-label">Overall Score</div><div class="metric-tile-value" id="scoreOverall">--</div></div>
+                <div class="metric-tile"><div class="metric-tile-label">News Score (30%)</div><div class="metric-tile-value" id="scoreNews">--</div></div>
+                <div class="metric-tile"><div class="metric-tile-label">Fundamentals (30%)</div><div class="metric-tile-value" id="scoreFund">--</div></div>
+                <div class="metric-tile"><div class="metric-tile-label">Technicals (20%)</div><div class="metric-tile-value" id="scoreTech">--</div></div>
+            </div>
+            <div class="grid-2-equal" style="margin-top: 1.25rem;">
+                <div>
+                    <div class="kpi-label" style="color: var(--bull); margin-bottom: 0.4rem;">Positive Factors</div>
+                    <ul id="detailPos" style="font-size: 0.8rem; color: var(--text-secondary); padding-left: 1.1rem;"></ul>
+                </div>
+                <div>
+                    <div class="kpi-label" style="color: var(--bear); margin-bottom: 0.4rem;">Negative Factors</div>
+                    <ul id="detailNeg" style="font-size: 0.8rem; color: var(--text-secondary); padding-left: 1.1rem;"></ul>
+                </div>
+            </div>
+            <div class="grid-2-equal" style="margin-top: 1rem;">
+                <div>
+                    <div class="kpi-label" style="color: var(--sideways); margin-bottom: 0.4rem;">Potential Risks</div>
+                    <ul id="detailRisks" style="font-size: 0.8rem; color: var(--text-secondary); padding-left: 1.1rem;"></ul>
+                </div>
+                <div>
+                    <div class="kpi-label" style="color: var(--text-secondary); margin-bottom: 0.4rem;">Invalidation Conditions</div>
+                    <ul id="detailInvalidation" style="font-size: 0.8rem; color: var(--text-secondary); padding-left: 1.1rem;"></ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- Charts -->
+        <section class="grid-2-equal">
+            <div class="card">
+                <div class="card-header-bar">
+                    <span class="kpi-label" style="color: var(--text-primary);">6-Month Price Series</span>
+                    <span class="card-header-tag" id="priceChartFreshness">--</span>
+                </div>
+                <div class="chart-wrapper" style="min-height: 280px;"><canvas id="detailPriceChart"></canvas></div>
+            </div>
+            <div class="card">
+                <div class="card-header-bar">
+                    <span class="kpi-label" style="color: var(--text-primary);">News Sentiment History</span>
+                    <span class="card-header-tag">-1 TO +1</span>
+                </div>
+                <div class="chart-wrapper" style="min-height: 280px;"><canvas id="detailSentChart"></canvas></div>
+            </div>
+        </section>
+
+        <!-- Fundamentals & Technicals -->
+        <section class="grid-2-equal">
+            <div class="card">
+                <div class="card-header-bar">
+                    <span class="kpi-label" style="color: var(--text-primary);">Fundamental Indicators</span>
+                    <span class="card-header-tag" id="fundCoverageTag">--</span>
+                </div>
+                <div class="metric-grid" id="detailFundamentals" style="grid-template-columns: repeat(2, 1fr);"></div>
+            </div>
+            <div class="card">
+                <div class="card-header-bar">
+                    <span class="kpi-label" style="color: var(--text-primary);">Technical Indicators</span>
+                    <span class="card-header-tag" id="techOutlookTag">--</span>
+                </div>
+                <div class="metric-grid" id="detailTechnicals" style="grid-template-columns: repeat(2, 1fr);"></div>
+            </div>
+        </section>
+
+        <!-- News Timeline -->
+        <section class="card">
+            <div class="card-header-bar">
+                <span class="kpi-label" style="color: var(--text-primary);">Recent News Timeline & AI Summaries</span>
+                <span class="card-header-tag">SOURCE_VERIFIED</span>
+            </div>
+            <div class="news-grid" id="detailNewsGrid"></div>
+        </section>
+
+        <!-- Recommendation History -->
+        <section class="card">
+            <div class="card-header-bar">
+                <span class="kpi-label" style="color: var(--text-primary);">Recommendation History (Append-Only)</span>
+                <span class="card-header-tag">AUDIT_TRAIL</span>
+            </div>
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr><th>Timestamp</th><th>Recommendation</th><th>Score</th><th>News</th><th>Fund.</th><th>Tech.</th><th>Override</th></tr>
+                    </thead>
+                    <tbody id="detailHistoryBody"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        (async function () {
+            const symbol = document.querySelector(".intel-container").dataset.symbol;
+            const fmt = (v, suffix = "") => (v === null || v === undefined ? "N/A" : `${v}${suffix}`);
+            const badgeCls = (r) => "rec-badge rec-" + (r || "watch").toLowerCase().replace(/\s+/g, "-");
+            const sentCls = (s) => (s || "").toLowerCase().includes("positive") ? "sent-pos" : ((s || "").toLowerCase().includes("negative") ? "sent-neg" : "sent-neu");
+            const fillList = (id, items) => {
+                const el = document.getElementById(id);
+                el.innerHTML = (items && items.length) ? items.map(i => `<li>${i}</li>`).join("") : "<li>None reported</li>";
+            };
+            const fillTiles = (id, pairs) => {
+                document.getElementById(id).innerHTML = pairs.map(([k, v]) =>
+                    `<div class="metric-tile"><div class="metric-tile-label">${k}</div><div class="metric-tile-value">${v}</div></div>`
+                ).join("");
+            };
+
+            const res = await fetch(`/api/intel/stock/${encodeURIComponent(symbol)}`);
+            const data = await res.json();
+
+            if (data.metric) {
+                const m = data.metric;
+                const chg = m.daily_change_pct;
+                document.getElementById("detailPrice").innerHTML =
+                    `${m.price !== null ? "₹" + m.price.toFixed(2) : "N/A"} ` +
+                    `<span style="font-size:0.85rem;color:${chg >= 0 ? '#10b981' : '#f43f5e'}">${chg !== null ? (chg >= 0 ? "+" : "") + chg.toFixed(2) + "%" : ""}</span>`;
+                document.getElementById("detailFreshness").textContent = `DATA: ${m.data_freshness.toUpperCase()} | ${m.timestamp || ""}`;
+                const f = m.fundamental_indicators || {};
+                const t = m.technical_indicators || {};
+                document.getElementById("fundCoverageTag").textContent = `COVERAGE: ${fmt(f.data_coverage_pct, "%")}`;
+                document.getElementById("techOutlookTag").textContent = t.technical_outlook || "Neutral";
+                fillTiles("detailFundamentals", [
+                    ["P/E Ratio", fmt(f.pe_ratio, "x")],
+                    ["P/B Ratio", fmt(f.pb_ratio, "x")],
+                    ["EPS", fmt(f.eps, "")],
+                    ["Revenue Growth", fmt(f.revenue_growth_pct, "%")],
+                    ["Profit Growth", fmt(f.profit_growth_pct, "%")],
+                    ["ROE", fmt(f.roe_pct, "%")],
+                    ["ROCE", fmt(f.roce_pct, "%")],
+                    ["Debt/Equity", fmt(f.debt_to_equity, "")],
+                    ["Dividend Yield", fmt(f.dividend_yield_pct, "%")],
+                    ["Operating Margin", fmt(f.operating_margin_pct, "%")],
+                ]);
+                fillTiles("detailTechnicals", [
+                    ["RSI (14)", fmt(t.rsi_14)],
+                    ["MACD", fmt(t.macd)],
+                    ["MACD Signal", fmt(t.macd_signal)],
+                    ["SMA 20", fmt(t.sma_20)],
+                    ["SMA 50", fmt(t.sma_50)],
+                    ["SMA 200", fmt(t.sma_200)],
+                    ["Rel. Volume", fmt(t.relative_volume, "x")],
+                    ["20d Support", fmt(t.support_20d)],
+                    ["20d Resistance", fmt(t.resistance_20d)],
+                    ["52W High / Low", `${fmt(m.high_52w)} / ${fmt(m.low_52w)}`],
+                ]);
+            } else {
+                document.getElementById("detailPrice").textContent = "N/A";
+                document.getElementById("detailFreshness").textContent = "No market metrics cached yet.";
+            }
+
+            const rec = data.latest_recommendation;
+            if (rec) {
+                const badge = document.getElementById("detailRecBadge");
+                badge.textContent = rec.recommendation;
+                badge.className = badgeCls(rec.recommendation);
+                document.getElementById("detailExplanation").textContent = rec.explanation;
+                document.getElementById("scoreOverall").textContent = `${rec.overall_score}/100`;
+                document.getElementById("scoreNews").textContent = `${rec.news_score}/100`;
+                document.getElementById("scoreFund").textContent = `${rec.fundamental_score}/100`;
+                document.getElementById("scoreTech").textContent = `${rec.technical_score}/100`;
+                fillList("detailPos", rec.positive_factors);
+                fillList("detailNeg", rec.negative_factors);
+                fillList("detailRisks", rec.risk_factors);
+                fillList("detailInvalidation", rec.invalidation_conditions);
+            } else {
+                document.getElementById("detailRecBadge").textContent = "PENDING";
+                document.getElementById("detailExplanation").textContent = "Run a refresh from the AI Market Intelligence dashboard to compute the recommendation.";
+            }
+
+            // News grid
+            const newsGrid = document.getElementById("detailNewsGrid");
+            if (data.news && data.news.length) {
+                newsGrid.innerHTML = data.news.map(n => `
+                    <div class="news-card">
+                        <div class="news-card-meta">
+                            <span>${n.source}</span>•
+                            <span>${n.published_at ? n.published_at.slice(0, 10) : "Unknown date"}</span>•
+                            <span class="${sentCls(n.sentiment)}">${n.sentiment} (${n.sentiment_score})</span>•
+                            <span>${n.impact_magnitude}</span>
+                            ${n.is_verified === false ? '<span style="color:#f59e0b;">[UNVERIFIED]</span>' : ''}
+                        </div>
+                        <div class="news-card-title">${n.headline}</div>
+                        <div class="news-card-summary">${n.summary}</div>
+                        <a href="${n.source_url}" target="_blank" rel="noopener" style="font-family:var(--font-mono);font-size:0.7rem;color:var(--accent);text-decoration:none;">Read original source ↗</a>
+                    </div>
+                `).join("");
+            } else {
+                newsGrid.innerHTML = '<div style="color:var(--text-muted);font-family:var(--font-mono);font-size:0.8rem;">No verified articles found for this stock yet.</div>';
+            }
+
+            // History table
+            const histBody = document.getElementById("detailHistoryBody");
+            histBody.innerHTML = (data.recommendation_history || []).map(h => `
+                <tr>
+                    <td>${h.timestamp ? h.timestamp.replace("T", " ").slice(0, 19) : "--"}</td>
+                    <td><span class="${badgeCls(h.recommendation)}">${h.recommendation}</span></td>
+                    <td>${h.overall_score}</td>
+                    <td>${h.news_score}</td>
+                    <td>${h.fundamental_score}</td>
+                    <td>${h.technical_score}</td>
+                    <td>${h.risk_override_applied ? "YES" : "NO"}</td>
+                </tr>
+            `).join("") || '<tr><td colspan="7" style="color:var(--text-muted);">No historical recommendations yet.</td></tr>';
+
+            // Price chart
+            document.getElementById("priceChartFreshness").textContent = (data.price_series_freshness || "unavailable").toUpperCase();
+            if (data.price_series && data.price_series.length) {
+                new Chart(document.getElementById("detailPriceChart"), {
+                    type: "line",
+                    data: {
+                        labels: data.price_series.map(p => p.date),
+                        datasets: [{ label: `${symbol} Close`, data: data.price_series.map(p => p.close), borderColor: "#3b82f6", borderWidth: 1.8, pointRadius: 0 }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8, color: "#94a3b8" } }, y: { grid: { color: "rgba(255,255,255,0.02)" }, ticks: { color: "#94a3b8" } } }, plugins: { legend: { display: false } } }
+                });
+            }
+
+            // Sentiment chart
+            if (data.sentiment_history && data.sentiment_history.length) {
+                new Chart(document.getElementById("detailSentChart"), {
+                    type: "bar",
+                    data: {
+                        labels: data.sentiment_history.map(s => s.date),
+                        datasets: [{ label: "Sentiment", data: data.sentiment_history.map(s => s.score), backgroundColor: data.sentiment_history.map(s => s.score >= 0 ? "rgba(16,185,129,0.65)" : "rgba(244,63,94,0.65)") }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { x: { grid: { display: false }, ticks: { color: "#94a3b8" } }, y: { min: -1, max: 1, grid: { color: "rgba(255,255,255,0.02)" }, ticks: { color: "#94a3b8" } } }, plugins: { legend: { display: false } } }
+                });
+            }
+        })();
+    </script>
+</body>
+</html>

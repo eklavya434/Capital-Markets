@@ -12,6 +12,10 @@ import scipy.cluster.hierarchy as sch
 
 app = Flask(__name__)
 
+# Register AI Market Intelligence blueprint (keeps all existing routes untouched)
+from intelligence.api_routes import intel_bp  # noqa: E402
+app.register_blueprint(intel_bp)
+
 # In-Memory Raw Data Cache (preserves downloads to support instant parameter sliders)
 _RAW_PRICE_CACHE = {}
 _CUSTOM_PRICE_CACHE = None

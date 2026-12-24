@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Market Intelligence | CAPITAL MARKETS</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <nav class="navbar" style="border-bottom: 1px solid rgba(255,255,255,0.08); background: rgba(2, 6, 23, 0.92);">
+        <div class="brand">
+            <div class="brand-icon" style="background: linear-gradient(135deg, var(--accent) 0%, #a855f7 100%);">Ω</div>
+            <h1 class="brand-title" style="font-size: 1.15rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;">CAPITAL <span style="color: var(--accent);">MARKETS</span></h1>
+            <div class="terminal-telemetry" style="display: flex; gap: 0.8rem; font-size: 0.7rem; color: var(--text-secondary); font-family: var(--font-mono); align-items: center; margin-left: 1.5rem;">
+                <span id="marketStatusBadge" style="display: flex; align-items: center; gap: 0.4rem; font-weight: 600;"><span class="blink-dot"></span> CHECKING</span>
+                <span style="opacity: 0.4;">|</span>
+                <span id="llmStatusBadge">LLM: --</span>
+            </div>
+        </div>
+        <div class="nav-links" style="align-items: center;">
+            <a href="/" class="nav-link-pill">Regime Terminal</a>
+            <a href="/intelligence" class="nav-link-pill active">AI Market Intelligence</a>
+            <button id="refreshIntelBtn" class="intel-btn">Refresh News</button>
+        </div>
+    </nav>
+
+    <main class="intel-container">
+        <div class="intel-disclaimer">{{ disclaimer }}</div>
+
+        <!-- A. Market Overview KPIs -->
+        <section>
+            <div class="intel-kpi-grid">
+                <div class="kpi-card">
+                    <span class="kpi-label">Nifty 50 (^NSEI)</span>
+                    <span class="kpi-value" id="kpiNiftyVal" style="font-size: 1.4rem;">--</span>
+                    <span id="kpiNiftyChg" style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-secondary);">--</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">Market Sentiment</span>
+                    <span class="kpi-value" id="kpiSentiment" style="font-size: 1.1rem;">--</span>
+                    <span id="kpiFreshness" style="font-family: var(--font-mono); font-size: 0.65rem; color: var(--text-muted);">--</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">Positive Stocks</span>
+                    <span class="kpi-value sent-pos" id="kpiPosCount">--</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">Negative Stocks</span>
+                    <span class="kpi-value sent-neg" id="kpiNegCount">--</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">Watch List</span>
+                    <span class="kpi-value" style="color: var(--sideways);" id="kpiWatchCount">--</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">Verified Articles</span>
+                    <span class="kpi-value" id="kpiArticleCount">--</span>
+                </div>
+            </div>
+            <div id="refreshStatusMsg" style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-secondary);"></div>
+        </section>
+
+        <!-- B. AI Market Briefing -->
+        <section class="card">
+            <div class="card-header-bar">
+                <span class="kpi-label" style="color: var(--text-primary); font-size: 0.85rem;">AI Daily Market Briefing</span>
+                <span class="card-header-tag" id="briefingTimestamp">PENDING</span>
+            </div>
+            <p id="briefingSummary" style="color: var(--text-secondary); font-size: 0.88rem; line-height: 1.65;">
+                No briefing generated yet. Click "Refresh News" or run the scheduler pipeline to collect verifiable Nifty 50 news and generate today's grounded summary.
+            </p>
+            <div class="grid-2-equal" style="margin-top: 1.25rem;">
+                <div>
+                    <div class="kpi-label" style="margin-bottom: 0.5rem; color: var(--bull);">Key Opportunities</div>
+                    <ul id="briefingOpportunities" style="font-size: 0.8rem; color: var(--text-secondary); padding-left: 1.1rem; line-height: 1.6;"></ul>
+                </div>
+                <div>
+                    <div class="kpi-label" style="margin-bottom: 0.5rem; color: var(--bear);">Key Risks</div>
+                    <ul id="briefingRisks" style="font-size: 0.8rem; color: var(--text-secondary); padding-left: 1.1rem; line-height: 1.6;"></ul>
+                </div>
+            </div>
+            <div id="sectorSummaryBar" style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem;"></div>
+        </section>
+
+        <!-- C. Stock Recommendation Table -->
+        <section class="card">
+            <div class="card-header-bar">
+                <span class="kpi-label" style="color: var(--text-primary); font-size: 0.85rem;">Nifty 50 Stock Intelligence Matrix</span>
+                <span class="card-header-tag">EXPLAINABLE_SCORING</span>
+            </div>
+            <div class="intel-controls">
+                <input type="text" id="stockSearch" class="intel-input" placeholder="Search company or ticker..." style="min-width: 220px;">
+                <select id="sectorFilter" class="intel-select"><option value="">All Sectors</option></select>
+                <select id="recFilter" class="intel-select">
+                    <option value="">All Recommendations</option>
+                    <option value="STRONG BUY">STRONG BUY</option>
+                    <option value="BUY">BUY</option>
+                    <option value="HOLD">HOLD</option>
+                    <option value="WATCH">WATCH</option>
+                    <option value="REDUCE">REDUCE</option>
+                    <option value="SELL">SELL</option>
+                </select>
+                <select id="sentFilter" class="intel-select">
+                    <option value="">All Sentiments</option>
+                    <option value="positive">Positive</option>
+                    <option value="neutral">Neutral</option>
+                    <option value="negative">Negative</option>
+                </select>
+                <button id="refreshFullBtn" class="intel-btn secondary">Full Market Refresh</button>
+            </div>
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th class="sortable-th" data-sort="nse_symbol">Stock</th>
+                            <th class="sortable-th" data-sort="price">Price (INR)</th>
+                            <th class="sortable-th" data-sort="news_impact_score">News Sentiment</th>
+                            <th class="sortable-th" data-sort="fundamental_score">Fundamental Outlook</th>
+                            <th class="sortable-th" data-sort="technical_score">Technical Outlook</th>
+                            <th class="sortable-th" data-sort="overall_score">AI Recommendation</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stocksTableBody">
+                        <tr><td colspan="6" style="color: var(--text-muted); text-align: center;">Loading Nifty 50 intelligence...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-secondary);">
+                <span id="paginationInfo">Page 1 of 1</span>
+                <div style="display: flex; gap: 0.5rem;">
+                    <button id="prevPageBtn" class="intel-btn secondary">Prev</button>
+                    <button id="nextPageBtn" class="intel-btn secondary">Next</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- E. News Intelligence Feed -->
+        <section class="card">
+            <div class="card-header-bar">
+                <span class="kpi-label" style="color: var(--text-primary); font-size: 0.85rem;">Verified News Intelligence Feed</span>
+                <span class="card-header-tag">DEDUPED_CANONICAL</span>
+            </div>
+            <div class="intel-controls">
+                <select id="newsSentFilter" class="intel-select">
+                    <option value="">All Sentiments</option>
+                    <option value="positive">Positive</option>
+                    <option value="negative">Negative</option>
+                    <option value="neutral">Neutral</option>
+                </select>
+                <select id="newsImpactFilter" class="intel-select">
+                    <option value="">All Impacts</option>
+                    <option value="high">High / Material Only</option>
+                </select>
+                <select id="newsSectorFilter" class="intel-select"><option value="">All Sectors</option></select>
+                <input type="text" id="newsSymbolFilter" class="intel-input" placeholder="Ticker (e.g. RELIANCE)" style="width: 170px;">
+                <select id="newsDaysFilter" class="intel-select">
+                    <option value="7">Last 7 days</option>
+                    <option value="30" selected>Last 30 days</option>
+                    <option value="90">Last 90 days</option>
+                </select>
+            </div>
+            <div class="news-grid" id="newsFeedGrid">
+                <div style="color: var(--text-muted); font-family: var(--font-mono); font-size: 0.8rem;">No articles ingested yet.</div>
+            </div>
+        </section>
+    </main>
+
+    <script src="/static/js/intelligence.js"></script>
+</body>
+</html>
