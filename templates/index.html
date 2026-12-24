@@ -13,18 +13,18 @@
     <!-- Loading Screen Overlay -->
     <div id="loadingScreen" class="loading-screen">
         <div class="spinner"></div>
-        <div class="loading-text">INITIALIZING QUANT ENGINE FEED...</div>
+        <div class="loading-text" style="font-family: var(--font-body); font-size: 0.85rem; letter-spacing: 0;">Loading market data...</div>
     </div>
 
     <!-- Fixed Navbar -->
     <nav class="navbar" style="border-bottom: 1px solid rgba(255,255,255,0.08); background: rgba(2, 6, 23, 0.9);">
         <div class="brand">
-            <div class="brand-icon" style="background: linear-gradient(135deg, var(--accent) 0%, #a855f7 100%);">Ω</div>
-            <h1 class="brand-title" style="font-family: var(--font-heading); font-size: 1.15rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;">CAPITAL <span style="color: var(--accent);">MARKETS</span></h1>
-            <div class="terminal-telemetry" style="display: flex; gap: 1rem; font-size: 0.7rem; color: var(--text-secondary); font-family: var(--font-mono); align-items: center; margin-left: 2rem;">
-                <span style="display: flex; align-items: center; gap: 0.4rem; color: var(--bull); font-weight: 600;"><span class="blink-dot"></span> SECURE FEED</span>
-                <span style="opacity: 0.5;">|</span>
-                <span id="latencyTelemetry">LATENCY: --ms</span>
+            <div class="brand-icon">CM</div>
+            <h1 class="brand-title">Capital Markets</h1>
+            <div class="terminal-telemetry" style="display: flex; gap: 0.75rem; font-size: 0.72rem; color: var(--text-muted); font-family: var(--font-mono); align-items: center; margin-left: 1rem;">
+                <span style="display: flex; align-items: center; gap: 0.35rem; color: var(--text-secondary);"><span class="blink-dot"></span> NSE</span>
+                <span style="opacity: 0.4;">·</span>
+                <span id="latencyTelemetry">Response: --ms</span>
             </div>
         </div>
         <div class="nav-links" style="align-items: center;">
@@ -43,7 +43,7 @@
             
             <!-- Asset Selection -->
             <div id="stockSelectionGroup">
-                <h3 class="kpi-label" style="color: var(--text-primary); border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem; margin-bottom: 0.75rem; letter-spacing: 0.05em;">PORTFOLIO NODES</h3>
+                <h3 class="kpi-label" style="color: var(--text-primary); border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem; margin-bottom: 0.75rem; text-transform: none; letter-spacing: 0; font-size: 0.78rem;">Watchlist</h3>
                 <div class="stock-chips-container">
                     <!-- Loaded dynamically via app.js -->
                 </div>
@@ -56,7 +56,7 @@
  
             <!-- Parameters Sliders -->
             <div>
-                <h3 class="kpi-label" style="color: var(--text-primary); border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem; margin-bottom: 1rem; letter-spacing: 0.05em;">PIPELINE HYPERPARAMETERS</h3>
+                <h3 class="kpi-label" style="color: var(--text-primary); border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem; margin-bottom: 1rem; text-transform: none; letter-spacing: 0; font-size: 0.78rem;">Model settings</h3>
                 <div style="display: flex; flex-direction: column; gap: 1rem;">
                     
                     <div class="parameter-container">
@@ -124,7 +124,7 @@
  
             <!-- Drag-and-Drop CSV Uploader -->
             <div>
-                <h3 class="kpi-label" style="color: var(--text-primary); border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem; margin-bottom: 0.75rem; letter-spacing: 0.05em;">CUSTOM DATASOURCE</h3>
+                <h3 class="kpi-label" style="color: var(--text-primary); border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem; margin-bottom: 0.75rem; text-transform: none; letter-spacing: 0; font-size: 0.78rem;">Upload CSV</h3>
                 <div style="position: relative; width: 100%;">
                     <label for="csvUploadInput" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; background: rgba(59, 130, 246, 0.01); border: 1px dashed rgba(59, 130, 246, 0.2); border-radius: 8px; padding: 1.25rem 0.5rem; color: var(--accent); font-size: 0.8rem; cursor: pointer; text-align: center; transition: all 0.2s;">
                         <svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16">
@@ -142,23 +142,23 @@
 
             <!-- System Diagnostics Panel -->
             <div style="margin-top: auto; padding-top: 1rem; border-top: 1px solid var(--border-color);">
-                <h3 class="kpi-label" style="color: var(--text-primary); margin-bottom: 0.75rem; letter-spacing: 0.05em; font-size: 0.75rem;">SYSTEM DIAGNOSTICS</h3>
+                <h3 class="kpi-label" style="color: var(--text-primary); margin-bottom: 0.6rem; text-transform: none; letter-spacing: 0; font-size: 0.78rem;">Model info</h3>
                 <div class="diagnostics-panel">
                     <div class="diag-row">
-                        <span>SOLVER ENGINE</span>
-                        <span class="diag-val" style="color: var(--accent);">LAPACK syevd</span>
+                        <span>Solver</span>
+                        <span class="diag-val">PCA (SVD)</span>
                     </div>
                     <div class="diag-row">
-                        <span>MODEL METHOD</span>
-                        <span class="diag-val">K-Means SVD</span>
+                        <span>Clustering</span>
+                        <span class="diag-val">K-Means</span>
                     </div>
                     <div class="diag-row">
-                        <span>CACHE STATE</span>
-                        <span class="diag-val" style="color: var(--bull);">L1 ACTIVE</span>
+                        <span>Data source</span>
+                        <span class="diag-val">NSE CSV / Yahoo</span>
                     </div>
                     <div class="diag-row">
-                        <span>CORE VERSION</span>
-                        <span class="diag-val">v2.4.1-STABLE</span>
+                        <span>Version</span>
+                        <span class="diag-val">v3.0</span>
                     </div>
                 </div>
             </div>
@@ -170,8 +170,8 @@
             
             <!-- SECTION 1: HERO & STOCK TICKER BADGES & KPI STRIP -->
             <section id="section-hero" class="fade-in-section">
-                <div class="card" id="heroBadgeCard" style="background: rgba(6, 8, 20, 0.4); border-left: 3px solid var(--accent); padding: 1.25rem 1.5rem;">
-                    <span class="kpi-label" style="color: var(--text-secondary); font-size: 0.7rem; margin-bottom: 0.5rem; display: block; font-family: var(--font-mono);">ACTIVE EQUITIES MATRIX</span>
+                <div class="card" id="heroBadgeCard" style="padding: 1rem 1.25rem;">
+                    <span class="kpi-label" style="color: var(--text-secondary); font-size: 0.72rem; margin-bottom: 0.5rem; display: block; text-transform: none; letter-spacing: 0;">Selected stocks</span>
                     <div class="ticker-badges-container" id="tickerBadges">
                         <span class="ticker-badge" data-ticker="RELIANCE.NS">Reliance (RELIANCE.NS)</span>
                         <span class="ticker-badge" data-ticker="TCS.NS">TCS (TCS.NS)</span>
@@ -215,7 +215,7 @@
                             <select id="benchmarkSelector" style="background: #020617; border: 1px solid var(--border-color); border-radius: 4px; padding: 0.25rem 0.5rem; color: var(--accent); font-family: var(--font-mono); font-size: 0.75rem; font-weight: bold; outline: none; cursor: pointer; transition: border-color 0.2s;">
                                 <option value="">Nifty 50 (Benchmark)</option>
                             </select>
-                            <span class="card-header-tag">SERIES_TIMELINE</span>
+                            <span class="card-header-tag">Daily close</span>
                         </div>
                     </div>
                     <div class="chart-wrapper chart-wrapper-tall">
@@ -229,7 +229,7 @@
                 <div class="card" style="background: rgba(6, 8, 20, 0.4);">
                     <div class="card-header-bar">
                         <span class="kpi-label" id="comparisonChartTitle" style="font-size: 0.85rem; color: var(--text-primary);">Stocks Normalized to 100 at Start Date</span>
-                        <span class="card-header-tag">NORMALIZED_COMPARISON</span>
+                        <span class="card-header-tag">Base = 100</span>
                     </div>
                     <div class="chart-wrapper chart-wrapper-tall">
                         <canvas id="stockComparisonChart"></canvas>
@@ -265,7 +265,7 @@
                     <div class="card" style="background: rgba(6, 8, 20, 0.4);">
                         <div class="card-header-bar">
                             <span class="kpi-label" style="font-size: 0.85rem; color: var(--text-primary);">Elbow Optimization Curve (K=2 to 8)</span>
-                            <span class="card-header-tag">INERTIA_SOLVER</span>
+                            <span class="card-header-tag">K = 2–8</span>
                         </div>
                         <div class="chart-wrapper">
                             <canvas id="elbowChart"></canvas>
@@ -274,7 +274,7 @@
                     <div class="card" style="background: rgba(6, 8, 20, 0.4);">
                         <div class="card-header-bar">
                             <span class="kpi-label" style="font-size: 0.85rem; color: var(--text-primary);">Silhouette Score Comparison (K=2 to 8)</span>
-                            <span class="card-header-tag">SILHOUETTE_SOLVER</span>
+                            <span class="card-header-tag">K = 2–8</span>
                         </div>
                         <div class="chart-wrapper">
                             <canvas id="silhouetteChart"></canvas>
@@ -289,7 +289,7 @@
                     <div class="card" style="background: rgba(6, 8, 20, 0.4);">
                         <div class="card-header-bar">
                             <span class="kpi-label" style="font-size: 0.85rem; color: var(--text-primary);">2D PCA Projection & Dynamic Clusters</span>
-                            <span class="card-header-tag">EIGENSPACE_PROJECTION</span>
+                            <span class="card-header-tag">2D PCA</span>
                         </div>
                         <div class="chart-wrapper">
                             <canvas id="pcaScatterChart"></canvas>
@@ -299,7 +299,7 @@
                         <div>
                             <div class="card-header-bar">
                                 <span class="kpi-label" style="font-size: 0.85rem; color: var(--text-primary);">Principal Component Explained Variance</span>
-                                <span class="card-header-tag">COVARIANCE_SPECTRUM</span>
+                                <span class="card-header-tag">6 components</span>
                             </div>
                             <div class="chart-wrapper" style="min-height: 280px;">
                                 <canvas id="pcaVarianceChart"></canvas>
@@ -324,7 +324,7 @@
                     <div class="card" style="background: rgba(6, 8, 20, 0.4);">
                         <div class="card-header-bar">
                             <span class="kpi-label" style="font-size: 0.85rem; color: var(--text-primary);">Composite Regime Distribution</span>
-                            <span class="card-header-tag">SHARE_METRIC</span>
+                            <span class="card-header-tag">% of days</span>
                         </div>
                         <div class="chart-wrapper">
                             <canvas id="doughnutChart"></canvas>
@@ -333,7 +333,7 @@
                     <div class="card" style="display: flex; flex-direction: column; justify-content: center; background: rgba(6, 8, 20, 0.4);">
                         <div class="card-header-bar">
                             <span class="kpi-label" style="font-size: 0.85rem; color: var(--text-primary);">Performance Summary Profile</span>
-                            <span class="card-header-tag">REGIME_MATRIX</span>
+                            <span class="card-header-tag">Summary</span>
                         </div>
                         <div style="overflow-x: auto;">
                             <table id="summaryTable">
@@ -360,30 +360,19 @@
             <section id="section-logs" class="fade-in-section">
                 <div class="card console-card">
                     <div class="console-header">
-                        <span>MODEL SOLVER FEED & EXECUTION CONSOLE</span>
-                        <span style="color: var(--bull); display: flex; align-items: center; gap: 0.4rem; font-size: 0.7rem;"><span class="blink-dot"></span> FEED RUNNING</span>
+                        <span style="text-transform: none; letter-spacing: 0;">Activity log</span>
+                        <span style="color: var(--text-muted); font-size: 0.7rem;">Local session</span>
                     </div>
                     <div class="console-body" id="terminalConsoleBody">
                         <div class="console-line">
-                            <span class="console-timestamp">[14:30:00]</span>
-                            <span class="console-tag sys">SYS</span>
-                            <span>Capital Markets Terminal version 2.4.1-stable initialized.</span>
+                            <span class="console-timestamp">[init]</span>
+                            <span class="console-tag sys">sys</span>
+                            <span>Capital Markets v3.0 ready.</span>
                         </div>
                         <div class="console-line">
-                            <span class="console-timestamp">[14:30:00]</span>
-                            <span class="console-tag sys">SYS</span>
-                            <span>Pre-downloaded benchmark ^NSEI. Local CSV caches verified.</span>
-                        </div>
-                        <div class="console-line">
-                            <span class="console-timestamp">[14:30:01]</span>
-                            <span class="console-tag feed">FEED</span>
-                            <span>Secure feed established for active stock nodes. Feeder active.</span>
-                        </div>
-                        <div class="console-line">
-                            <span class="console-timestamp">[14:30:01]</span>
-                            <span class="console-tag sys">SYS</span>
-                            <span>Quantitative pipeline standing by for hyperparameter adjustment...</span>
-                            <span class="console-cursor"></span>
+                            <span class="console-timestamp">[data]</span>
+                            <span class="console-tag feed">data</span>
+                            <span>Loaded Nifty 50 benchmark and stock price series.</span>
                         </div>
                     </div>
                 </div>

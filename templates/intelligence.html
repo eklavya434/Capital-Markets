@@ -9,12 +9,12 @@
 <body>
     <nav class="navbar" style="border-bottom: 1px solid rgba(255,255,255,0.08); background: rgba(2, 6, 23, 0.92);">
         <div class="brand">
-            <div class="brand-icon" style="background: linear-gradient(135deg, var(--accent) 0%, #a855f7 100%);">Ω</div>
-            <h1 class="brand-title" style="font-size: 1.15rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;">CAPITAL <span style="color: var(--accent);">MARKETS</span></h1>
-            <div class="terminal-telemetry" style="display: flex; gap: 0.8rem; font-size: 0.7rem; color: var(--text-secondary); font-family: var(--font-mono); align-items: center; margin-left: 1.5rem;">
-                <span id="marketStatusBadge" style="display: flex; align-items: center; gap: 0.4rem; font-weight: 600;"><span class="blink-dot"></span> CHECKING</span>
-                <span style="opacity: 0.4;">|</span>
-                <span id="llmStatusBadge">LLM: --</span>
+            <div class="brand-icon">CM</div>
+            <h1 class="brand-title">Capital Markets</h1>
+            <div class="terminal-telemetry" style="display: flex; gap: 0.65rem; font-size: 0.72rem; color: var(--text-muted); font-family: var(--font-mono); align-items: center; margin-left: 1rem;">
+                <span id="marketStatusBadge" style="display: flex; align-items: center; gap: 0.35rem;"><span class="blink-dot"></span> Checking</span>
+                <span style="opacity: 0.4;">·</span>
+                <span id="llmStatusBadge">Gemini: --</span>
             </div>
         </div>
         <div class="nav-links" style="align-items: center;">
@@ -87,7 +87,7 @@
         <section class="card">
             <div class="card-header-bar">
                 <span class="kpi-label" style="color: var(--text-primary); font-size: 0.85rem;">Nifty 50 Stock Intelligence Matrix</span>
-                <span class="card-header-tag">EXPLAINABLE_SCORING</span>
+                <span class="card-header-tag">Nifty 50</span>
             </div>
             <div class="intel-controls">
                 <input type="text" id="stockSearch" class="intel-input" placeholder="Search company or ticker..." style="min-width: 220px;">
@@ -140,7 +140,7 @@
         <section class="card">
             <div class="card-header-bar">
                 <span class="kpi-label" style="color: var(--text-primary); font-size: 0.85rem;">Verified News Intelligence Feed</span>
-                <span class="card-header-tag">DEDUPED_CANONICAL</span>
+                <span class="card-header-tag">Verified sources</span>
             </div>
             <div class="intel-controls">
                 <select id="newsSentFilter" class="intel-select">
@@ -169,7 +169,7 @@
         <section class="card">
             <div class="card-header-bar">
                 <span class="kpi-label" style="color: var(--text-primary); font-size: 0.85rem;">Historical Recommendation Evaluation (Backtest)</span>
-                <span class="card-header-tag">POINT_IN_TIME</span>
+                <span class="card-header-tag">Forward returns</span>
             </div>
             <div id="backtestSummary" style="font-family:var(--font-mono);font-size:0.78rem;color:var(--text-secondary);">Loading evaluation metrics...</div>
         </section>

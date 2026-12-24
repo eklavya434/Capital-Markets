@@ -1,37 +1,37 @@
 /*
-   Aether Systematic Market Regime Analysis Terminal Styles
-   Slate Dark Theme (#030712)
+   Capital Markets — Institutional Dark Terminal Styles
+   Flat graphite surfaces (#0b0c0f / #111318) with hairline borders
 */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 :root {
-    /* Color Palette */
-    --bg-dark: #030712;
-    --bg-card: rgba(11, 15, 25, 0.6);
-    --border-color: rgba(255, 255, 255, 0.05);
-    
+    /* Neutral Graphite Palette */
+    --bg-dark: #0b0c0f;
+    --bg-card: #111318;
+    --border-color: #20242c;
+
     /* Font Families */
-    --font-heading: 'Inter', sans-serif;
-    --font-body: 'Inter', sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
-    
-    /* Accents */
+    --font-heading: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    /* Restrained Accents */
     --accent: #3b82f6;
-    --accent-glow: rgba(59, 130, 246, 0.15);
-    
-    /* Regime Colors */
-    --bull: #10b981;
-    --bull-glow: rgba(16, 185, 129, 0.12);
-    --bear: #f43f5e;
-    --bear-glow: rgba(244, 63, 94, 0.12);
-    --sideways: #f59e0b;
-    --sideways-glow: rgba(245, 158, 11, 0.12);
-    
-    /* Text Colors */
-    --text-primary: #f8fafc;
-    --text-secondary: #94a3b8;
-    --text-muted: #475569;
+    --accent-glow: rgba(59, 130, 246, 0.08);
+
+    /* Semantic Market Colors (used strictly for data) */
+    --bull: #22c55e;
+    --bull-glow: rgba(34, 197, 94, 0.1);
+    --bear: #ef4444;
+    --bear-glow: rgba(239, 68, 68, 0.1);
+    --sideways: #eab308;
+    --sideways-glow: rgba(234, 179, 8, 0.1);
+
+    /* Ink */
+    --text-primary: #e5e7eb;
+    --text-secondary: #9ca3af;
+    --text-muted: #6b7280;
 }
 
 /* Reset */
@@ -46,9 +46,11 @@ body {
     color: var(--text-primary);
     font-family: var(--font-body);
     min-height: 100vh;
-    padding-top: 70px; /* Offset for fixed navbar */
+    padding-top: 56px;
     overflow-x: hidden;
     line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
 /* Fixed Navbar */
@@ -57,42 +59,43 @@ body {
     top: 0;
     left: 0;
     width: 100%;
-    height: 70px;
-    background: rgba(5, 13, 26, 0.85);
+    height: 56px;
+    background: #0e1014;
     border-bottom: 1px solid var(--border-color);
-    backdrop-filter: blur(12px);
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 0 3rem;
+    padding: 0 1.5rem;
     z-index: 1000;
 }
 
 .brand {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.65rem;
 }
 
 .brand-icon {
-    width: 2.2rem;
-    height: 2.2rem;
-    background: linear-gradient(135deg, var(--accent) 0%, var(--bull) 100%);
-    border-radius: 8px;
+    width: 28px;
+    height: 28px;
+    background: #e5e7eb;
+    border-radius: 5px;
     display: flex;
     align-items: center;
     justify-content: center;
     font-weight: 700;
-    color: white;
-    font-family: var(--font-heading);
-    box-shadow: 0 0 15px rgba(59, 130, 246, 0.35);
+    font-size: 0.72rem;
+    letter-spacing: -0.02em;
+    color: #0b0c0f;
+    font-family: var(--font-mono);
 }
 
 .brand-title {
     font-family: var(--font-heading);
-    font-size: 1.25rem;
-    background: linear-gradient(to right, #ffffff, var(--text-secondary));
-    -webkit-background-clip: text;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
     -webkit-text-fill-color: transparent;
 }
 
@@ -961,3 +964,165 @@ input[type="range"]::-moz-range-thumb:hover {
 
 .rec-insufficient_data,
 .rec-insufficient-data { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); }
+
+
+/* ===== Institutional Flat Surface Refinement (no neon glows / no AI clutter) ===== */
+.brand-title {
+    background: none !important;
+    -webkit-text-fill-color: var(--text-primary) !important;
+}
+
+.navbar {
+    background: #0e1014 !important;
+    border-bottom: 1px solid #20242c !important;
+    backdrop-filter: none !important;
+}
+
+.main-layout {
+    grid-template-columns: 280px 1fr !important;
+    min-height: calc(100vh - 56px) !important;
+}
+
+.sidebar {
+    background: #0d0f13 !important;
+    border-right: 1px solid #20242c !important;
+    height: calc(100vh - 56px) !important;
+    top: 56px !important;
+    padding: 1.25rem 1.15rem !important;
+    gap: 1.35rem !important;
+}
+
+.content-area {
+    background: #0b0c0f !important;
+    height: calc(100vh - 56px) !important;
+    padding: 1.5rem 1.75rem !important;
+    gap: 1.25rem !important;
+}
+
+.card,
+.kpi-card,
+.method-card,
+.news-card,
+.metric-tile {
+    background: #111318 !important;
+    border: 1px solid #20242c !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    border-radius: 6px !important;
+}
+
+.card:hover {
+    border-color: #2c313c !important;
+    box-shadow: none !important;
+}
+
+.kpi-value {
+    font-variant-numeric: tabular-nums;
+    font-size: 1.5rem !important;
+    font-weight: 600 !important;
+}
+
+.fade-in-section {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+}
+
+.ticker-badge {
+    background: #161920 !important;
+    border: 1px solid #262b35 !important;
+    color: var(--text-primary) !important;
+    font-size: 0.72rem !important;
+    padding: 0.3rem 0.6rem !important;
+    border-radius: 4px !important;
+}
+
+.ticker-badge:hover {
+    background: #1d212b !important;
+    border-color: #363c4a !important;
+    box-shadow: none !important;
+    transform: none !important;
+}
+
+.chip-label {
+    background: transparent !important;
+    border: 1px solid #20242c !important;
+    border-radius: 5px !important;
+    padding: 0.4rem 0.65rem !important;
+    font-size: 0.76rem !important;
+}
+
+.chip-label.active {
+    background: #161a23 !important;
+    border-color: #374151 !important;
+    color: var(--text-primary) !important;
+}
+
+.chip-label.active .chip-status-dot {
+    background-color: #22c55e !important;
+    box-shadow: none !important;
+}
+
+input[type="range"]::-webkit-slider-thumb,
+input[type="range"]::-moz-range-thumb {
+    box-shadow: none !important;
+    background: #e5e7eb !important;
+}
+
+.blink-dot {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+}
+
+.console-card {
+    background: #111318 !important;
+    border: 1px solid #20242c !important;
+    color: var(--text-secondary) !important;
+    box-shadow: none !important;
+}
+
+.console-header {
+    border-bottom: 1px solid #20242c !important;
+    color: var(--text-secondary) !important;
+}
+
+.console-timestamp {
+    color: var(--text-muted) !important;
+}
+
+.console-tag.sys,
+.console-tag.solv,
+.console-tag.feed {
+    background: #1b1f27 !important;
+    color: var(--text-secondary) !important;
+}
+
+.console-cursor {
+    display: none !important;
+}
+
+.card-header-tag {
+    background: transparent !important;
+    border: none !important;
+    color: var(--text-muted) !important;
+    letter-spacing: 0 !important;
+    font-size: 0.7rem !important;
+    padding: 0 !important;
+}
+
+.intel-disclaimer {
+    background: #14120c !important;
+    border: 1px solid #3a3118 !important;
+    color: #d6bc6d !important;
+    font-family: var(--font-body) !important;
+    font-size: 0.76rem !important;
+}
+
+.spinner {
+    border: 2px solid #20242c !important;
+    border-top: 2px solid #e5e7eb !important;
+    box-shadow: none !important;
+    width: 36px !important;
+    height: 36px !important;
+}
