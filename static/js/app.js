@@ -394,15 +394,16 @@ function processDashboardData(data) {
     document.getElementById("kpi-pc1").textContent = data.metrics.pc1_pct.toFixed(1) + "%";
     document.getElementById("kpi-pccum").textContent = data.metrics.pc_cum_pct.toFixed(1) + "%";
 
-    // 2. Update Dynamic Stock Badges
+    // 2. Update Dynamic Stock Badges (map strictly by ticker key, never by array index)
+    const stockLabelsMap = data.stock_labels || {};
     const badgesContainer = document.getElementById("tickerBadges");
     if (badgesContainer) {
         badgesContainer.innerHTML = "";
-        Object.keys(data.stock_data).forEach((ticker, index) => {
+        Object.keys(data.stock_data).forEach((ticker) => {
             const badge = document.createElement("span");
             badge.className = "ticker-badge";
             badge.setAttribute("data-ticker", ticker);
-            const name = data.correlation_matrix.labels[index] || ticker;
+            const name = stockLabelsMap[ticker] || PRESET_STOCK_NAMES[ticker] || ticker;
             badge.textContent = `${name} (${ticker})`;
             badgesContainer.appendChild(badge);
         });
@@ -422,10 +423,10 @@ function processDashboardData(data) {
         defaultOpt.textContent = isCustom ? "Custom Index (Default)" : "Nifty 50 (Default)";
         selector.appendChild(defaultOpt);
         
-        Object.keys(data.stock_data).forEach((ticker, index) => {
+        Object.keys(data.stock_data).forEach((ticker) => {
             const opt = document.createElement("option");
             opt.value = ticker;
-            const name = data.correlation_matrix.labels[index] || ticker;
+            const name = stockLabelsMap[ticker] || PRESET_STOCK_NAMES[ticker] || ticker;
             opt.textContent = name;
             selector.appendChild(opt);
         });
@@ -440,7 +441,7 @@ function processDashboardData(data) {
     // Dynamic title formatting based on the selected focus asset
     const activeFocusTicker = selector ? selector.value : "";
     const activeFocusName = activeFocusTicker 
-        ? (PRESET_STOCK_NAMES[activeFocusTicker] || activeFocusTicker)
+        ? (stockLabelsMap[activeFocusTicker] || PRESET_STOCK_NAMES[activeFocusTicker] || activeFocusTicker)
         : (isCustom ? "Custom Index" : "Nifty 50 Index");
 
     document.getElementById("priceChartTitle").textContent = `${activeFocusName} Close Price Overlayed with Composite Market Regimes`;
@@ -451,7 +452,7 @@ function processDashboardData(data) {
 
     // 4. Render and update the components
     renderPriceChart(data.price_data, k);
-    renderStockComparisonChart(data.price_data, data.stock_data, data.correlation_matrix.labels);
+    renderStockComparisonChart(data.price_data, data.stock_data, stockLabelsMap);
     drawCorrelationHeatmap(data.correlation_matrix);
     renderElbowAndSilhouette(data.elbow_data, k);
     renderPCACharts(data.pca_data, data.pca_var, k);
@@ -578,7 +579,7 @@ function renderStockComparisonChart(priceData, stockData, labels) {
         const startPrice = prices[0];
         const normalizedPrices = prices.map(p => startPrice === 0 ? 0 : (p / startPrice) * 100);
         const color = colors[index % colors.length];
-        const label = labels[index] || ticker;
+        const label = (labels && !Array.isArray(labels) ? labels[ticker] : (labels && labels[index])) || PRESET_STOCK_NAMES[ticker] || ticker;
 
         return {
             label: label,
@@ -669,14 +670,14 @@ function drawCorrelationHeatmap(correlationData) {
 
     const width = canvas.width;
     const height = canvas.height;
-    const paddingLeft = 85;
-    const paddingTop = 35;
-    const paddingRight = 35;
-    const paddingBottom = 85;
+    const paddingLeft = 90;
+    const paddingTop = 25;
+    const paddingRight = 25;
+    const paddingBottom = 105;
 
     const plotWidth = width - paddingLeft - paddingRight;
     const plotHeight = height - paddingTop - paddingBottom;
-    const cellSize = plotWidth / n;
+    const cellSize = Math.min(plotWidth, plotHeight) / n;
 
     ctx.clearRect(0, 0, width, height);
 

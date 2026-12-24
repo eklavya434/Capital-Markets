@@ -194,7 +194,9 @@ def run_regime_pipeline(k, vol_win, ret_win, mom_win, rsi_win, selected_stocks, 
 
     # 3. Compile composite features by averaging across selected assets
     feature_cols = ['log_ret', 'vol_21', 'mean_ret_21', 'mom_63', 'rsi_14', 'ma_50_200']
-    df_features = df_source[['Date', benchmark_col] + loaded_stocks].copy()
+    # Deduplicate benchmark_col when it is one of the selected stocks to avoid duplicate columns
+    base_cols = ['Date', benchmark_col] + [s for s in loaded_stocks if s != benchmark_col]
+    df_features = df_source[base_cols].copy()
     
     for feat in feature_cols:
         series_list = [stock_features[ticker][feat] for ticker in loaded_stocks]
@@ -351,6 +353,7 @@ def run_regime_pipeline(k, vol_win, ret_win, mom_win, rsi_win, selected_stocks, 
     return {
         'price_data': price_data,
         'stock_data': stock_data,
+        'stock_labels': {t: short_names.get(t, t) for t in loaded_stocks},
         'pca_data': pca_data,
         'pie_data': pie_data,
         'summary_data': summary_data,

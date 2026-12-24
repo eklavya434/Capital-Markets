@@ -53,7 +53,13 @@ def _env_int(name: str, default: int) -> int:
 
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_SQLITE_PATH = os.path.join(BASE_DIR, "data", "intelligence.db")
+# Vercel / AWS Lambda deployments have a read-only filesystem everywhere except /tmp
+_IS_SERVERLESS = bool(os.getenv("VERCEL") or os.getenv("AWS_LAMBDA_FUNCTION_NAME"))
+DEFAULT_SQLITE_PATH = (
+    os.path.join("/tmp", "intelligence.db")
+    if _IS_SERVERLESS
+    else os.path.join(BASE_DIR, "data", "intelligence.db")
+)
 
 # Disclaimer required across all intelligence views and API payloads
 RESEARCH_DISCLAIMER = (
